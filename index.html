@@ -348,12 +348,12 @@
     // Keep false to preserve the original rule: score and pass status stay hidden until the admin password is entered.
     const SHOW_SCORE_TO_TRAINEE = false;
 
-    /* ===== EmailJS: sends the LAVA Examination Result Form (same account + template as the Commercial Lines exam) =====
+    /* ===== EmailJS: sends the LAVA Examination Result Form (Personal Lines service + template; same account as Commercial Lines) =====
        Recipients are set in the EmailJS template ("To Email" field). */
     const EMAILJS_CONFIG = {
       publicKey:  '8S8fdMqY1FPMx_IyX',
-      serviceId:  'service_3b3cy7l',
-      templateId: 'template_avnlskz'
+      serviceId:  'service_bkmrpi9',
+      templateId: 'template_4bioe7n'
     };
     const EMAILJS_MAX_BYTES = 44000; // cap for the wrong-answers list (EmailJS free plan allows 50 KB per request)
     const EXAM_TITLE = 'Insurance Personal Lines Final Exam';

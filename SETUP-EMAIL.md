@@ -1,8 +1,9 @@
 # Personal Lines Exam: Result Form Email
 
 When a VA submits, the LAVA Examination Result Form is emailed through EmailJS.
-This exam uses the SAME EmailJS account, service and template as the Commercial Lines exam
-(Public Key 8S8fdMqY1FPMx_IyX, service_3b3cy7l, template_avnlskz), so there is nothing new to set up in EmailJS.
+EmailJS settings for this exam: Public Key 8S8fdMqY1FPMx_IyX, Service service_bkmrpi9, Template template_4bioe7n.
+In EmailJS, template_4bioe7n must contain the code from EMAILJS-TEMPLATE.html (Code Editor),
+Subject {{subject}}, and the four recipients in To Email.
 The form's title says "Insurance Personal Lines Final Exam" automatically.
 
 - Score is out of 90: 70 dropdown questions + 20 drag-and-drop items.
