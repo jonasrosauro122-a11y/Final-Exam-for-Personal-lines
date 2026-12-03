@@ -50,6 +50,17 @@
     .cert-body{position:relative;z-index:2;max-width:760px;margin:28px auto 0;font-size:20px;line-height:1.7;color:#5a1010;font-family:'Cormorant Garamond',serif;font-weight:600}
     .cert-meta-row{position:relative;z-index:2;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:24px}.cert-pill{padding:10px 14px;border-radius:999px;background:rgba(255,255,255,.76);border:1px solid rgba(125,17,17,.15);font-size:12px;font-weight:800;letter-spacing:.8px;color:#4b1010;text-transform:uppercase;font-family:'Cinzel',serif}.cert-pill span{display:block;margin-top:4px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#111;text-transform:none;letter-spacing:0}
     .cert-signatures{position:relative;z-index:2;display:flex;justify-content:center;margin-top:70px;padding:0 24px}.cert-sign{text-align:center;font-family:'Cinzel',serif;color:#7b1111;max-width:420px;width:100%}.cert-sign .line{width:min(100%,280px);border-top:2px solid #333;margin:0 auto 10px}.cert-sign-name{font-size:20px;font-weight:800;letter-spacing:1px;text-transform:uppercase}.cert-sign-title{margin-top:4px;font-size:13px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+    .result-modal{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;border-radius:26px;background:#140406;border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.55);animation:resultPop .35s ease}
+    @keyframes resultPop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+    .result-modal img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;background:#2a0a0e;border-radius:26px 26px 0 0}
+    .result-modal-body{padding:22px 24px 24px;text-align:center}
+    .result-modal-score{font-size:54px;font-weight:900;line-height:1;margin:6px 0 4px}.result-modal.pass .result-modal-score{color:#86efac}.result-modal.fail .result-modal-score{color:#fca5a5}
+    .result-modal h2{margin:8px 0 6px;font-size:26px}.result-modal .actions{justify-content:center}
+    .attempt-dots{display:flex;justify-content:center;gap:8px;margin:12px 0 4px}.attempt-dots span{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2)}.attempt-dots span.used{background:#ef4444;border-color:#ef4444}
+    .email-preview-modal{width:min(760px,100%);height:min(88vh,1100px);display:flex;flex-direction:column;background:#1a0507;border:1px solid rgba(255,255,255,.12);border-radius:20px;overflow:hidden}
+    .email-preview-modal header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+    .email-preview-modal iframe{flex:1;border:0;background:#EDE7E5;width:100%}
+    @media (prefers-reduced-motion:reduce){.result-modal{animation:none}}
     .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(6px);display:grid;place-items:center;z-index:50;padding:16px}.modal-card{width:min(460px,100%);background:linear-gradient(180deg,rgba(30,8,8,.98),rgba(22,8,8,.96));border:1px solid rgba(255,255,255,.10);border-radius:24px;padding:22px;box-shadow:0 20px 40px rgba(0,0,0,.35)}
     .status-correct{color:#86efac;font-weight:700}.status-wrong{color:#fca5a5;font-weight:700}.hidden{display:none!important}
     /* ===== Sticky exam bar (Step 1) ===== */
@@ -255,6 +266,7 @@
         <button id="adminAccessBtn" class="btn btn-secondary hidden">Admin Review</button>
         <button id="nextTakeBtn" class="btn btn-danger hidden">Prepare Next Take</button>
         <button id="downloadCertificateBtn" class="btn btn-success hidden">Download Certificate Again</button>
+        <button id="previewEmailBtn" class="btn btn-secondary hidden">Preview Email Report</button>
       </div>
       <div id="messageBox" class="message hidden"></div>
     </section>
@@ -324,6 +336,9 @@
     </div>
   </div>
 
+  <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultModalTitle"><div id="resultModalCard" class="result-modal"><img id="resultModalImg" src="images/try-again.svg" alt="" /><div class="result-modal-body"><div id="resultModalBadge" class="result-badge" style="margin-bottom:4px"></div><div id="resultModalScore" class="result-modal-score"></div><h2 id="resultModalTitle"></h2><p id="resultModalText" class="muted" style="margin-bottom:4px"></p><div id="resultModalDots" class="attempt-dots"></div><div class="actions"><button id="resultModalRetakeBtn" class="btn btn-primary hidden">Try Again: Prepare Next Take</button><button id="resultModalCloseBtn" class="btn btn-secondary">Close</button></div></div></div></div>
+  <div id="emailPreviewModal" class="modal-backdrop hidden"><div class="email-preview-modal"><header><div class="badge" style="margin:0">Email Report Preview</div><div class="actions" style="margin:0"><button id="emailPrintBtn" class="btn btn-secondary">Print / Save PDF</button><button id="emailPreviewCloseBtn" class="btn btn-secondary">Close</button></div></header><iframe id="emailPreviewFrame" title="Email report preview"></iframe></div></div>
+  <script src="js/report-template.js"></script>
   <script>
     const PASSING_SCORE = 90;
     const EXAM_DURATION = 30 * 60;
@@ -333,7 +348,16 @@
     // Keep false to preserve the original rule: score and pass status stay hidden until the admin password is entered.
     const SHOW_SCORE_TO_TRAINEE = false;
 
-    const EMAILJS_CONFIG = { enabled: false, publicKey: '', serviceId: '', templateId: '' };
+    /* ===== EmailJS: sends the LAVA Examination Result Form (same account + template as the Commercial Lines exam) =====
+       Recipients are set in the EmailJS template ("To Email" field). */
+    const EMAILJS_CONFIG = {
+      publicKey:  '8S8fdMqY1FPMx_IyX',
+      serviceId:  'service_3b3cy7l',
+      templateId: 'template_avnlskz'
+    };
+    const EMAILJS_MAX_BYTES = 44000; // cap for the wrong-answers list (EmailJS free plan allows 50 KB per request)
+    const EXAM_TITLE = 'Insurance Personal Lines Final Exam';
+    const RESULT_IMAGES = { pass: 'images/passed.svg', fail: 'images/try-again.svg' }; // swap for your own photos any time
     // Questions with an explicit `options` array use those curated choices (the answer is always included; order is shuffled per take).
     // Questions without `options` keep the original behavior: 3 random distractors from the shared answer pool.
     const OBJECTIVE_QUESTIONS = [
@@ -413,6 +437,7 @@
 
     const el = {
       candidateName: document.getElementById('candidateName'), agencyName: document.getElementById('agencyName'), trainerName: document.getElementById('trainerName'), attemptsUsed: document.getElementById('attemptsUsed'), currentTake: document.getElementById('currentTake'), timerValue: document.getElementById('timerValue'), shuffleBtn: document.getElementById('shuffleBtn'), startBtn: document.getElementById('startBtn'), resetBtn: document.getElementById('resetBtn'), submitBtn: document.getElementById('submitBtn'), adminAccessBtn: document.getElementById('adminAccessBtn'), nextTakeBtn: document.getElementById('nextTakeBtn'), downloadCertificateBtn: document.getElementById('downloadCertificateBtn'), adminModal: document.getElementById('adminModal'), adminPasswordInput: document.getElementById('adminPasswordInput'), adminUnlockBtn: document.getElementById('adminUnlockBtn'), adminCancelBtn: document.getElementById('adminCancelBtn'), adminError: document.getElementById('adminError'), questionsContainer: document.getElementById('questionsContainer'), progressText: document.getElementById('progressText'), totalItems: document.getElementById('totalItems'), progressFill: document.getElementById('progressFill'), progressPct: document.getElementById('progressPct'), messageBox: document.getElementById('messageBox'), dragProgress: document.getElementById('dragProgress'), dragItemWrap: document.getElementById('dragItemWrap'), placeHomeBtn: document.getElementById('placeHomeBtn'), placeAutoBtn: document.getElementById('placeAutoBtn'), homeZone: document.getElementById('homeZone'), autoZone: document.getElementById('autoZone'), homeCount: document.getElementById('homeCount'), autoCount: document.getElementById('autoCount'), resultCard: document.getElementById('resultCard'), certificateCard: document.getElementById('certificateCard'), certName: document.getElementById('certName'), certBody: document.getElementById('certBody'), certMetaNo: document.getElementById('certMetaNo'), certMetaScore: document.getElementById('certMetaScore'), certMetaAgency: document.getElementById('certMetaAgency'), certMetaDate: document.getElementById('certMetaDate'), certMetaTake: document.getElementById('certMetaTake'), certTrainerSignName: document.getElementById('certTrainerSignName'), certTrainerSignTitle: document.getElementById('certTrainerSignTitle'),
+      previewEmailBtn: document.getElementById('previewEmailBtn'), resultModal: document.getElementById('resultModal'), resultModalCard: document.getElementById('resultModalCard'), resultModalImg: document.getElementById('resultModalImg'), resultModalBadge: document.getElementById('resultModalBadge'), resultModalScore: document.getElementById('resultModalScore'), resultModalTitle: document.getElementById('resultModalTitle'), resultModalText: document.getElementById('resultModalText'), resultModalDots: document.getElementById('resultModalDots'), resultModalRetakeBtn: document.getElementById('resultModalRetakeBtn'), resultModalCloseBtn: document.getElementById('resultModalCloseBtn'), emailPreviewModal: document.getElementById('emailPreviewModal'), emailPreviewFrame: document.getElementById('emailPreviewFrame'), emailPrintBtn: document.getElementById('emailPrintBtn'), emailPreviewCloseBtn: document.getElementById('emailPreviewCloseBtn'),
       examBar: document.getElementById('examBar'), barTimer: document.getElementById('barTimer'), barTake: document.getElementById('barTake'), barQ: document.getElementById('barQ'), barD: document.getElementById('barD'), barFill: document.getElementById('barFill'), barPct: document.getElementById('barPct'), timerAnnouncer: document.getElementById('timerAnnouncer'),
       dashQ: document.getElementById('dashQ'), dashD: document.getElementById('dashD'), dashPct: document.getElementById('dashPct'), qSectionCount: document.getElementById('qSectionCount'), dSectionCount: document.getElementById('dSectionCount'), preStartNote: document.getElementById('preStartNote'), jumpNextBtn: document.getElementById('jumpNextBtn'), undoPlaceBtn: document.getElementById('undoPlaceBtn'), lastPlaced: document.getElementById('lastPlaced'), completionCard: document.getElementById('completionCard'), sectionSubmit: document.getElementById('sectionSubmit')
     };
@@ -492,7 +517,7 @@
       el.resultCard.classList.remove('hidden');
     }
     function renderCertificate(r){ if(!r || !r.passed || !state.adminUnlocked){ el.certificateCard.classList.add('hidden'); return; } el.certName.textContent=r.name; el.certBody.innerHTML=`for successfully passing the <strong>Insurance Personal Lines Final Examination</strong> and demonstrating proficiency in the LAVA Insurance training program.`; el.certMetaNo.textContent=r.certificateNumber; el.certMetaScore.textContent=r.percentage + '%'; el.certMetaAgency.textContent=r.agency || 'LAVA Training Batch'; el.certMetaDate.textContent=r.date; el.certMetaTake.textContent=String(r.takeNumber); el.certTrainerSignName.textContent=r.trainer; el.certTrainerSignTitle.textContent=CERTIFICATE_TRAINER_TITLE; el.certificateCard.classList.remove('hidden'); }
-    function updateButtons(){ const name=el.candidateName.value.trim(); const attempts=name?getAttemptsForName(name):0; const locked=attempts>=MAX_TAKES; el.shuffleBtn.disabled=state.started; el.startBtn.disabled=state.started || !!state.result || locked; el.submitBtn.disabled=!state.started || !!state.result; el.adminAccessBtn.classList.toggle('hidden', !state.result); el.nextTakeBtn.classList.toggle('hidden', !(state.result && !state.result.passed && attempts<MAX_TAKES)); el.downloadCertificateBtn.classList.toggle('hidden', !(state.result && state.result.passed && state.adminUnlocked)); el.preStartNote.classList.toggle('hidden', state.started || !!state.result); renderExamBar(); if(locked && !state.started && !state.result && name){ showMessage('This trainee has already used all 3 allowed takes for this browser.'); } }
+    function updateButtons(){ const name=el.candidateName.value.trim(); const attempts=name?getAttemptsForName(name):0; const locked=attempts>=MAX_TAKES; el.shuffleBtn.disabled=state.started; el.startBtn.disabled=state.started || !!state.result || locked; el.submitBtn.disabled=!state.started || !!state.result; el.adminAccessBtn.classList.toggle('hidden', !state.result); el.nextTakeBtn.classList.toggle('hidden', !(state.result && !state.result.passed && attempts<MAX_TAKES)); el.downloadCertificateBtn.classList.toggle('hidden', !(state.result && state.result.passed && state.adminUnlocked)); el.previewEmailBtn.classList.toggle('hidden', !(state.result && state.adminUnlocked)); el.preStartNote.classList.toggle('hidden', state.started || !!state.result); renderExamBar(); if(locked && !state.started && !state.result && name){ showMessage('This trainee has already used all 3 allowed takes for this browser.'); } }
     // Timer: counts down against a fixed deadline so it stays accurate even if the browser throttles a background tab.
     // Only one interval can exist: startTimer() always clears the previous one first.
     function startTimer(){ clearTimer(); state.secondsLeft=EXAM_DURATION; state.deadline=Date.now()+EXAM_DURATION*1000; state.warned5=false; state.warned1=false; updateTimer(); state.timerId=setInterval(tickTimer,250); }
@@ -511,35 +536,46 @@
     async function ensureJsPDF(){ if(window.jspdf && window.jspdf.jsPDF) return true; const sources=['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js','https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js']; for(const src of sources){ try{ await new Promise((resolve,reject)=>{ const s=document.createElement('script'); s.src=src; s.onload=resolve; s.onerror=reject; document.head.appendChild(s);}); if(window.jspdf && window.jspdf.jsPDF) return true; }catch(e){} } return false; }
     async function imageToDataUrl(src){ return new Promise((resolve,reject)=>{ const img=new Image(); img.crossOrigin='anonymous'; img.onload=()=>{ try{ const canvas=document.createElement('canvas'); canvas.width=img.naturalWidth; canvas.height=img.naturalHeight; canvas.getContext('2d').drawImage(img,0,0); resolve(canvas.toDataURL('image/png')); }catch(err){ reject(err); } }; img.onerror=reject; img.src=src; }); }
 
-    async function sendViaEmailJS(result, wasAutoSubmitted){
-      if(!EMAILJS_CONFIG.enabled || !EMAILJS_CONFIG.publicKey || !EMAILJS_CONFIG.serviceId || !EMAILJS_CONFIG.templateId || !window.emailjs) return {ok:false, reason:'emailjs-not-configured'};
+    /* ---- Formal result form (EmailJS) ---- */
+    function reportFromResult(r){
+      // 70 dropdown questions + 20 drag-and-drop items, scored together out of 90
+      const zone=v=>v==='HOME'?'Home Insurance':(v==='AUTO'?'Auto Insurance':'');
+      const items=[], answers={}, order=[];
+      r.allQuestions.forEach(q=>{ const id='Q'+q.id; items.push({id, question:q.question, answer:q.answer}); answers[id]=q.userAnswer; order.push(id); });
+      r.allDrag.forEach((d,i)=>{ const id='D'+d.id; items.push({id, question:`Drag & drop: which policy covers "${d.label}"?`, answer:zone(d.answer)}); answers[id]=zone(d.userPlacement); order.push(id); });
+      const report=LAVA_REPORT.scoreExam(items, order, answers, {
+        examTitle:EXAM_TITLE, name:r.name, agency:r.agency, trainer:r.trainer, takeNumber:r.takeNumber, maxTakes:MAX_TAKES,
+        passingScore:PASSING_SCORE, certificateNumber:r.certificateNumber, submittedAt:r.submittedAt,
+        durationUsed:formatTime(r.usedSeconds||0), autoSubmitted:r.autoSubmitted, referenceNo:r.referenceNo
+      });
+      // show drag items as D1..D20 so they don't clash with question numbers
+      const qCount=r.allQuestions.length;
+      report.items.forEach(it=>{ if(it.displayNumber>qCount) it.displayNumber='D'+(it.displayNumber-qCount); });
+      return report;
+    }
+    function emailJsConfigured(){ return !!(EMAILJS_CONFIG.publicKey && EMAILJS_CONFIG.serviceId && EMAILJS_CONFIG.templateId); }
+    async function ensureEmailJS(){
+      if(window.emailjs && window.emailjs.send) return true;
+      for(const src of ['https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js','https://unpkg.com/@emailjs/browser@4/dist/email.min.js']){
+        try{ await new Promise((resolve,reject)=>{ const sc=document.createElement('script'); sc.src=src; sc.onload=resolve; sc.onerror=reject; document.head.appendChild(sc); }); if(window.emailjs && window.emailjs.send) return true; }catch(e){}
+      }
+      return false;
+    }
+    async function sendViaEmailJS(result){
+      if(!emailJsConfigured()) return {ok:false, reason:'emailjs-not-configured'};
+      if(!(await ensureEmailJS())) return {ok:false, reason:'emailjs-not-loaded'};
+      const report=reportFromResult(result);
+      const values=LAVA_REPORT.buildFormValues(report, { logoUrl: new URL('images/logo.png', location.href).href, maxBytes: EMAILJS_MAX_BYTES });
       try{
-        emailjs.init({ publicKey: EMAILJS_CONFIG.publicKey });
-        const params = {
-          email_subject: `LAVA Exam Result - ${result.name} - ${result.percentage}%`,
-          candidate_name: result.name,
-          agency: result.agency || 'LAVA Training Batch',
-          trainer_name: result.trainer,
-          score: String(result.percentage),
-          passed: result.passed ? 'Passed':'Failed',
-          objective_correct: `${result.objectiveCorrect}/70`,
-          drag_correct: `${result.dragCorrect}/20`,
-          take_number: String(result.takeNumber),
-          certificate_number: result.certificateNumber,
-          submitted_at: new Date().toLocaleString(),
-          to_email: 'leo@lavaautomation.com, jonas@lavaautomation.com, au@lavaautomation.com, alchanie@lavaautomation.com'
-        };
-        await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, params);
-        return {ok:true, mode:'emailjs'};
+        await emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, Object.assign({ subject: LAVA_REPORT.buildSubject(report) }, values), { publicKey: EMAILJS_CONFIG.publicKey });
+        return {ok:true, mode:'email'};
       }catch(error){ console.error('EmailJS error:', error); return {ok:false, reason:'emailjs-failed'}; }
     }
-    async function sendResultSubmission(result, wasAutoSubmitted){
-      const emailJsResult = await sendViaEmailJS(result, wasAutoSubmitted);
-      if(emailJsResult.ok) return emailJsResult;
+    async function sendViaNetlifyForm(result, wasAutoSubmitted){
       const form=document.getElementById('netlifyExamForm'); if(!form) return {ok:false, reason:'missing-form'};
       const usedSeconds=EXAM_DURATION - Math.max(0,state.secondsLeft);
-      const summary=[`Candidate: ${result.name}`,`Agency: ${result.agency || 'LAVA Training Batch'}`,`Trainer: ${result.trainer}`,`Score: ${result.percentage}%`,`Status: ${result.passed ? 'Passed':'Failed'}`,`Take Number: ${result.takeNumber}`,`Objective Score: ${result.objectiveCorrect}/70`,`Drag Score: ${result.dragCorrect}/20`,`Certificate No: ${result.certificateNumber}`,`Auto Submitted: ${wasAutoSubmitted ? 'Yes':'No'}`,`Submitted At: ${new Date().toLocaleString()}`].join('\n');
-      form.querySelector('[name="subject"]').value=`LAVA Exam Result - ${result.name} - ${result.percentage}%`;
+      const report=reportFromResult(result);
+      form.querySelector('[name="subject"]').value=LAVA_REPORT.buildSubject(report);
       form.querySelector('[name="candidate_name"]').value=result.name;
       form.querySelector('[name="agency"]').value=result.agency || 'LAVA Training Batch';
       form.querySelector('[name="trainer_name"]').value=result.trainer;
@@ -551,18 +587,43 @@
       form.querySelector('[name="certificate_number"]').value=result.certificateNumber;
       form.querySelector('[name="submitted_at"]').value=new Date().toLocaleString();
       form.querySelector('[name="duration_used"]').value=formatTime(usedSeconds);
-      form.querySelector('[name="result_summary"]').value=summary;
+      form.querySelector('[name="result_summary"]').value=LAVA_REPORT.buildEmailText(report);
       const formData=new FormData(form);
       try{ const response = await fetch('/', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(formData).toString() }); if(!response.ok) throw new Error('Submission failed'); return {ok:true, mode:'netlify'}; }catch(error){ console.error('Netlify form submission error:',error); return {ok:false, reason:'network'}; }
     }
+    async function sendResultSubmission(result, wasAutoSubmitted){
+      const primary=await sendViaEmailJS(result);
+      const backup=await sendViaNetlifyForm(result, wasAutoSubmitted); // Netlify Forms keeps a record of every result
+      if(primary.ok) return primary;
+      return backup.ok ? backup : primary;
+    }
 
+    function showResultModal(r){
+      const attempts=getAttemptsForName(r.name), remaining=Math.max(0, MAX_TAKES-attempts);
+      el.resultModalCard.classList.toggle('pass', r.passed); el.resultModalCard.classList.toggle('fail', !r.passed);
+      el.resultModalImg.src=r.passed?RESULT_IMAGES.pass:RESULT_IMAGES.fail; el.resultModalImg.alt=r.passed?'Passed':'Try again';
+      el.resultModalBadge.className='result-badge '+(r.passed?'result-pass':'result-fail'); el.resultModalBadge.textContent=r.passed?'Passed':'Not Passed';
+      el.resultModalScore.textContent=r.percentage+'%';
+      if(r.passed){ el.resultModalTitle.textContent=`Congratulations, ${r.name}!`; el.resultModalText.textContent=`You passed the Personal Lines Final Exam on take ${r.takeNumber}. Your result is being sent to the LAVA training team.`; }
+      else if(remaining>0){ el.resultModalTitle.textContent='You need to try again'; el.resultModalText.textContent=`The passing score is ${PASSING_SCORE}%. Review your Personal Lines lessons, then take the exam again. You have ${remaining} take${remaining===1?'':'s'} left.`; }
+      else { el.resultModalTitle.textContent='No takes remaining'; el.resultModalText.textContent=`The passing score is ${PASSING_SCORE}%. You have used all ${MAX_TAKES} takes. Please reach out to your trainer for next steps.`; }
+      el.resultModalDots.innerHTML=Array.from({length:MAX_TAKES},(_,i)=>`<span class="${i<attempts?'used':''}" title="Take ${i+1}"></span>`).join('');
+      el.resultModalRetakeBtn.classList.toggle('hidden', r.passed || remaining<=0);
+      el.resultModal.classList.remove('hidden');
+    }
+    function closeResultModal(){ el.resultModal.classList.add('hidden'); }
+    function openEmailPreview(){
+      if(!state.result || !state.adminUnlocked) return;
+      el.emailPreviewFrame.srcdoc=LAVA_REPORT.buildEmailHtml(reportFromResult(state.result), { logoUrl: new URL('images/logo.png', location.href).href });
+      el.emailPreviewModal.classList.remove('hidden');
+    }
     function startExam(){ const name=el.candidateName.value.trim(); if(!name){ showMessage('Please enter the trainee name first.'); return; } const attempts=getAttemptsForName(name); if(attempts >= MAX_TAKES){ updateAttemptsUI(); showMessage('This trainee already used all 3 allowed takes for this browser.'); return; } if(state.orderConsumed){ prepareAttemptOrder(); state.answers={}; state.dragPlacements={}; state.dragHistory=[]; } const nextTake=attempts+1; setAttemptsForName(name, nextTake); state.orderConsumed=true; state.currentTake=nextTake; state.started=true; state.result=null; renderQuestions(); renderDrag(); renderProgress(); renderResult(); renderCertificate(null); updateAttemptsUI(); updateButtons(); startTimer(); showMessage(`Take ${nextTake} started. Remaining attempts after this take: ${MAX_TAKES - nextTake}.`); }
-    function resetCurrentForm(newShuffle=false){ clearTimer(); state.started=false; state.currentTake=0; state.secondsLeft=EXAM_DURATION; updateTimer(); if(newShuffle){ buildExam(); } else { state.answers={}; state.dragPlacements={}; state.dragHistory=[]; state.result=null; state.autoDownloaded=false; state.adminUnlocked=false; renderQuestions(); renderDrag(); renderProgress(); renderResult(); renderCertificate(null); closeAdminModal(); hideMessage(); updateButtons(); } updateAttemptsUI(); }
+    function resetCurrentForm(newShuffle=false){ closeResultModal(); clearTimer(); state.started=false; state.currentTake=0; state.secondsLeft=EXAM_DURATION; updateTimer(); if(newShuffle){ buildExam(); } else { state.answers={}; state.dragPlacements={}; state.dragHistory=[]; state.result=null; state.autoDownloaded=false; state.adminUnlocked=false; renderQuestions(); renderDrag(); renderProgress(); renderResult(); renderCertificate(null); closeAdminModal(); hideMessage(); updateButtons(); } updateAttemptsUI(); }
     function openAdminModal(){ el.adminError.classList.add('hidden'); el.adminError.textContent=''; el.adminPasswordInput.value=''; el.adminModal.classList.remove('hidden'); el.adminPasswordInput.focus(); }
     function closeAdminModal(){ el.adminModal.classList.add('hidden'); }
     function unlockAdmin(){ const entered=el.adminPasswordInput.value; if(entered !== ADMIN_PASSWORD){ el.adminError.textContent='Incorrect admin password.'; el.adminError.classList.remove('hidden'); return; } state.adminUnlocked=true; closeAdminModal(); renderResult(); renderCertificate(state.result); updateButtons(); showMessage('Admin review unlocked.'); }
 
-    async function submitExam(isAuto=false){ if(state.result) return; if(!state.started){ showMessage('Please start the exam first.'); return; } const missingQuestions=state.questions.filter(q=>!state.answers[q.id]).length; const missingDrag=DRAG_ITEMS.filter(item=>!state.dragPlacements[item.id]).length; if(!isAuto && (missingQuestions > 0 || missingDrag > 0)){ showMessage(`Please finish all items first. Remaining: ${missingQuestions} question(s) and ${missingDrag} drag item(s).`); return; } clearTimer(); state.started=false; const objectiveCorrect=state.questions.filter(q=>state.answers[q.id]===q.answer).length; const dragCorrect=DRAG_ITEMS.filter(item=>state.dragPlacements[item.id]===item.answer).length; const totalCorrect=objectiveCorrect + dragCorrect; const totalItems=state.questions.length + DRAG_ITEMS.length; const percentage=Math.round((totalCorrect/totalItems)*100); const passed=percentage >= PASSING_SCORE; const name=el.candidateName.value.trim(); const agency=el.agencyName.value.trim(); const trainer=el.trainerName.value.trim() || 'LAVA Training Department'; const allQuestions=state.questions.map((q,idx)=>({...q,displayNumber:idx+1,userAnswer:state.answers[q.id] || ''})); const missedQuestions=allQuestions.filter(q=>q.userAnswer !== q.answer); const allDrag=state.dragOrder.map((item,idx)=>({...item,displayNumber:idx+1,userPlacement:state.dragPlacements[item.id] || ''})); const missedDrag=allDrag.filter(item=>item.userPlacement !== item.answer); state.result={name,agency,trainer,percentage,passed,objectiveCorrect,dragCorrect,takeNumber:state.currentTake,date:new Date().toLocaleDateString(),certificateNumber:'LAVA-IPL-'+Date.now().toString().slice(-8),submittedAt:new Date().toLocaleString(),usedSeconds:EXAM_DURATION-Math.max(0,state.secondsLeft),autoSubmitted:!!isAuto,answeredCount:answeredCount(),placedCount:placedCount(),questionTotal:state.questions.length,missedQuestions,missedDrag,allQuestions,allDrag}; state.adminUnlocked=false; renderQuestions(); renderDrag(); renderProgress(); renderResult(); renderCertificate(state.result); updateButtons(); updateAttemptsUI(); el.completionCard.scrollIntoView({behavior: reduceMotion.matches?'auto':'smooth', block:'start'}); const heading=document.getElementById('completionHeading'); if(heading) heading.focus({preventScroll:true}); const attempts=getAttemptsForName(name); const remaining=Math.max(0, MAX_TAKES - attempts); const emailResult=await sendResultSubmission(state.result, isAuto); const emailNote=emailResult.ok ? (emailResult.mode==='emailjs' ? ' A branded email was sent to the admin inboxes.' : ' A copy of the score was sent through the Netlify notification workflow.') : ' Email delivery will work after this file is deployed on Netlify with form detection and email notifications enabled, or after EmailJS is configured.'; showMessage((isAuto ? 'Time is up. The exam was auto-submitted.\n':'' ) + `Exam submitted successfully. Admin password is required to view the result, correct answers, and certificate. Remaining take(s): ${remaining}.` + emailNote); }
+    async function submitExam(isAuto=false){ if(state.result) return; if(!state.started){ showMessage('Please start the exam first.'); return; } const missingQuestions=state.questions.filter(q=>!state.answers[q.id]).length; const missingDrag=DRAG_ITEMS.filter(item=>!state.dragPlacements[item.id]).length; if(!isAuto && (missingQuestions > 0 || missingDrag > 0)){ showMessage(`Please finish all items first. Remaining: ${missingQuestions} question(s) and ${missingDrag} drag item(s).`); return; } clearTimer(); state.started=false; const objectiveCorrect=state.questions.filter(q=>state.answers[q.id]===q.answer).length; const dragCorrect=DRAG_ITEMS.filter(item=>state.dragPlacements[item.id]===item.answer).length; const totalCorrect=objectiveCorrect + dragCorrect; const totalItems=state.questions.length + DRAG_ITEMS.length; const percentage=Math.round((totalCorrect/totalItems)*100); const passed=percentage >= PASSING_SCORE; const name=el.candidateName.value.trim(); const agency=el.agencyName.value.trim(); const trainer=el.trainerName.value.trim() || 'LAVA Training Department'; const allQuestions=state.questions.map((q,idx)=>({...q,displayNumber:idx+1,userAnswer:state.answers[q.id] || ''})); const missedQuestions=allQuestions.filter(q=>q.userAnswer !== q.answer); const allDrag=state.dragOrder.map((item,idx)=>({...item,displayNumber:idx+1,userPlacement:state.dragPlacements[item.id] || ''})); const missedDrag=allDrag.filter(item=>item.userPlacement !== item.answer); state.result={name,agency,trainer,percentage,passed,objectiveCorrect,dragCorrect,takeNumber:state.currentTake,date:new Date().toLocaleDateString(),certificateNumber:'LAVA-IPL-'+Date.now().toString().slice(-8),referenceNo:'EX-'+Date.now().toString(36).toUpperCase(),submittedAt:new Date().toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}),usedSeconds:EXAM_DURATION-Math.max(0,state.secondsLeft),autoSubmitted:!!isAuto,answeredCount:answeredCount(),placedCount:placedCount(),questionTotal:state.questions.length,missedQuestions,missedDrag,allQuestions,allDrag}; state.adminUnlocked=false; renderQuestions(); renderDrag(); renderProgress(); renderResult(); renderCertificate(state.result); updateButtons(); updateAttemptsUI(); el.completionCard.scrollIntoView({behavior: reduceMotion.matches?'auto':'smooth', block:'start'}); const heading=document.getElementById('completionHeading'); if(heading) heading.focus({preventScroll:true}); const attempts=getAttemptsForName(name); const remaining=Math.max(0, MAX_TAKES - attempts); showResultModal(state.result); showMessage((isAuto ? 'Time is up. The exam was auto-submitted.\n':'') + 'Sending your result to the LAVA training team...'); const emailResult=await sendResultSubmission(state.result, isAuto); const emailNote=emailResult.ok ? (emailResult.mode==='email' ? '\nThe official result form was emailed to the LAVA training team.' : '\nYour result was recorded with the LAVA training team.') : '\nThe result could not be sent automatically. Please inform your trainer.'; showMessage((isAuto ? 'Time is up. The exam was auto-submitted.\n':'' ) + `Exam submitted: ${state.result.passed ? 'PASSED' : 'NOT PASSED'} with ${state.result.percentage}%. Admin password is required to view the answer review and certificate. Remaining take(s): ${remaining}.` + emailNote); }
 
     async function downloadCertificate(result){ if(!result) return; const loaded=await ensureJsPDF(); if(!loaded){ showMessage('PDF library could not be loaded. Please check your internet connection or deploy the file on Netlify. The certificate preview still works.'); return; } try{ const { jsPDF } = window.jspdf; const doc=new jsPDF({orientation:'landscape', unit:'pt', format:'a4'}); const w=doc.internal.pageSize.getWidth(); const h=doc.internal.pageSize.getHeight(); let bgData=null, logoData=null; try{ bgData=await imageToDataUrl('images/certificate-bg.png'); }catch(e){} try{ logoData=await imageToDataUrl('images/logo.png'); }catch(e){}
       if(bgData){ doc.addImage(bgData,'PNG',0,0,w,h); } else { doc.setFillColor(244,240,231); doc.rect(0,0,w,h,'F'); }
@@ -588,6 +649,12 @@
     el.adminCancelBtn.addEventListener('click', closeAdminModal);
     el.adminPasswordInput.addEventListener('keydown', e=>{ if(e.key==='Enter') unlockAdmin(); });
     el.downloadCertificateBtn.addEventListener('click', ()=>downloadCertificate(state.result));
+    el.previewEmailBtn.addEventListener('click', openEmailPreview);
+    el.emailPreviewCloseBtn.addEventListener('click', ()=>el.emailPreviewModal.classList.add('hidden'));
+    el.emailPrintBtn.addEventListener('click', ()=>{ const w=el.emailPreviewFrame.contentWindow; if(w){ w.focus(); w.print(); } });
+    el.resultModalCloseBtn.addEventListener('click', closeResultModal);
+    el.resultModalRetakeBtn.addEventListener('click', ()=>{ closeResultModal(); resetCurrentForm(true); showMessage('Next take is prepared with a new randomized order. Click Start Exam when ready.'); window.scrollTo({top:0,behavior:'smooth'}); });
+    document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeResultModal(); el.emailPreviewModal.classList.add('hidden'); } });
     el.placeHomeBtn.addEventListener('click', ()=>placeCurrentItem('HOME'));
     el.placeAutoBtn.addEventListener('click', ()=>placeCurrentItem('AUTO'));
     [el.homeZone, el.autoZone].forEach(zone=>{ zone.addEventListener('dragover',e=>{ if(!state.started || state.result) return; e.preventDefault(); }); zone.addEventListener('dragenter',()=>{ if(state.started && !state.result) zone.classList.add('over'); }); zone.addEventListener('dragleave',e=>{ if(!zone.contains(e.relatedTarget)) zone.classList.remove('over'); }); zone.addEventListener('drop',e=>{ if(!state.started || state.result) return; e.preventDefault(); const target=zone.id==='homeZone'?'HOME':'AUTO'; const droppedId=e.dataTransfer ? e.dataTransfer.getData('text/plain') : ''; placeCurrentItem(target, droppedId || undefined); activateZones(false); zone.classList.remove('active','over'); });
